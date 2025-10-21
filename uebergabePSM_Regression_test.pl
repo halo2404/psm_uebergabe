@@ -1,4 +1,6 @@
 #!/usr/bin/perl
+use utf8;
+use open qw(:std :utf8);
 
 # --------------------------------------------------- #
 # mit diesem Programm werden die benoetigten Dateien   #
@@ -16,16 +18,17 @@
 
 # --- Deklarationsanfang --- #
 # --- Pragmas --- #
-use strict  ;
-#use warnings ;
+use strict;
+use warnings;
 # --- special variables --- #
 use English ;
 # --- Modules --- #
 use Getopt::Long ;
 use File::Find ;
 use File::Copy ;
+use File::Copy::Recursive qw(dircopy) ;
 use File::Basename ;
-use File::Path ;
+use File::Path qw(make_path remove_tree) ;
 use File::Glob ;
 use Net::FTP ;
 use Text::Wrap  qw(wrap) ;
@@ -42,6 +45,9 @@ use Config;
 my $target_db=$ENV{'DB'} ;
 my $target_db_user=$ENV{'DB_USER'} ;
 my $target_db_password=$ENV{'DB_PASSWORD'} ;
+my $ftp_host=$ENV{'FTP_HOST'} || 'as04r03' ;
+my $ftp_user=$ENV{'FTP_USER'} || die "ERROR: FTP_USER environment variable not set\n" ;
+my $ftp_password=$ENV{'FTP_PASSWORD'} || die "ERROR: FTP_PASSWORD environment variable not set\n" ;
 my $modus="" ;
 my $target="" ;
 my $paket="" ;
@@ -119,8 +125,19 @@ $formats{GENERIC}=2;
 
 
 # --- Ausgabe des Programmnamen --- #
-print "\n". __FILE__ ." wird ausgeführt!\n" ;
+print "\n". __FILE__ ." wird ausgefÃ¼hrt!\n" ;
 print $baseDir."\n";
+
+# --- Input-Validierung --- #
+sub validate_paket($)
+{
+  my $paket_input = shift;
+  # Paket-Nummer muss numerisch sein
+  if ($paket_input !~ /^\d+$/) {
+    die "ERROR: Paket-Nummer muss numerisch sein. Eingabe: $paket_input\n";
+  }
+  return $paket_input;
+}
 
 # --- Ueberpruefung des Eingabeformates --- #
 sub check_options()
@@ -147,7 +164,7 @@ $result=GetOptions(  "input=s"  => \$input ,
 if ( $modus eq "" )
   {
     printf "Es muss ein Modus mit -m angegeben werden.\n"  ;
-    printf "Mögliche Werte für <MODUS> sind :\n\n" ;
+    printf "MÃ¶gliche Werte fÃ¼r <MODUS> sind :\n\n" ;
     foreach ( keys %modus_allowed )
        {
 	     printf "\t$_ \n" ;
@@ -163,11 +180,17 @@ if ( $paket eq "" && $modus eq "PSM_REGRESSION")
     exit ;
   }
 
+# --- Validierung der Paketnummer --- #
+if ( $paket ne "" )
+  {
+    $paket = validate_paket($paket);
+  }
+
 # --- Ausgabe, wenn ein falscher Modus angegeben wird --- #
 if ( ! exists ($modus_allowed{$modus} ))
   {
    printf "ERROR : Modus <$modus> nicht erlaubt \n" ;
-   printf "Mögliche Werte für <MODUS> sind :\n\n" ;
+   printf "MÃ¶gliche Werte fÃ¼r <MODUS> sind :\n\n" ;
    foreach ( keys %modus_allowed )
    {
       printf "\t$_ \n" ;
@@ -205,9 +228,9 @@ sub getPsmRegression()
   printf "\n\n";
   print "\nKunden: $kunden\n\n";
   my $sql=qq(select e.customer_number, e.name from entity e
-		 where e.name like '\%(pack$paket)\%');
+		 where e.name like ?);
   my $sth = $dbh->prepare($sql);
-  $sth->execute() ;
+  $sth->execute("\%(pack$paket)\%") ;
   
   while ( my @found = $sth->fetchrow_array )
   {
@@ -244,9 +267,9 @@ sub createPutFile()
   #Kundennummer;Geaendert;PCAM-NUMMER;CDRs;Bem.
   print OUT "#Kundennummer;Geaendert;PCAM-NUMMER;CDRs;Bem.\n";
   my $sql=qq(select e.customer_number, e.name from entity e
-		 where e.name like '\%\(pack$paket\)\%');
+		 where e.name like ?);
   my $sth = $dbh->prepare($sql);
-  $sth->execute() ;
+  $sth->execute("\%\(pack$paket\)\%") ;
   while ( my @found = $sth->fetchrow_array )
   {
     my $pcam=$found[1];
@@ -279,9 +302,9 @@ sub getCdrs()
 
 
   my $sql=qq(select e.customer_number, e.name from entity e
-		 where e.name like '\%\(pack$paket\)\%');
+		 where e.name like ?);
   my $sth = $dbh->prepare($sql);
-  $sth->execute() ;
+  $sth->execute("\%\(pack$paket\)\%") ;
   while ( my @found = $sth->fetchrow_array )
   {
     my $pcam=$found[1];
@@ -298,45 +321,45 @@ sub getCdrs()
       printf "\n\t" . $result;
       $base_ccb20b=qq(/ccb/ccb20b/sharereg/$env_UC/szenarios_batch/pack$paket);
       $current_base=qq(/ccb/ccb20b/sharereg/$env_UC/szenarios_batch/pack$paket/CU-0000$pcamnr/test_control/configuration/cdrs/) ;
-      system("cp -R $current_base/* $base_ccb20b" ) ;
+      dircopy($current_base, $base_ccb20b) or warn "Copy failed: $!";
 	    if (-d "AMA.src") {
 		  print "\n";
-          system("rm $base_ccb20b/AMA.src/generate*");
+          unlink glob("$base_ccb20b/AMA.src/generate*");
 		  print "\n";
-          system("rm $base_ccb20b/AMA.src/AMA*");
+          unlink glob("$base_ccb20b/AMA.src/AMA*");
 		  print "\n";
 	    }
 	    if (-d "AMAIN.src") {
 		  print "\n";
-          system("rm $base_ccb20b/AMAIN.src/generate*");
+          unlink glob("$base_ccb20b/AMAIN.src/generate*");
 		  print "\n";
-          system("rm $base_ccb20b/AMAIN.src/AMA*");
+          unlink glob("$base_ccb20b/AMAIN.src/AMA*");
 		  print "\n";
 	    }
 	    if (-d "IN2AMA13.src") {
-          system("rm $base_ccb20b/IN2AMA13.src/generate*");
-          system("rm $base_ccb20b/IN2AMA13.src/AMA*");
+          unlink glob("$base_ccb20b/IN2AMA13.src/generate*");
+          unlink glob("$base_ccb20b/IN2AMA13.src/AMA*");
 	    }
 	    if (-d "GENERIC.src") {
-          system("rm $base_ccb20b/GENERIC.src/generate*");
-          system("rm $base_ccb20b/GENERIC.src/GENERIC*");
+          unlink glob("$base_ccb20b/GENERIC.src/generate*");
+          unlink glob("$base_ccb20b/GENERIC.src/GENERIC*");
 	    }
 	    if (-d "CISCOIP.src") {
-          system("rm $base_ccb20b/CISCOIP.src/generate*");
-          system("rm $base_ccb20b/CISCOIP.src/CHU*");
+          unlink glob("$base_ccb20b/CISCOIP.src/generate*");
+          unlink glob("$base_ccb20b/CISCOIP.src/CHU*");
 	    }
 	    if (-d "FKTO.src") {
-          system("rm $base_ccb20b/FKTO.src/generate*");
-          system("rm $base_ccb20b/FKTO.src/AMA*");
+          unlink glob("$base_ccb20b/FKTO.src/generate*");
+          unlink glob("$base_ccb20b/FKTO.src/AMA*");
 	    }
 	    if (-d "FSMS.src") {
-          system("rm $base_ccb20b/FSMS.src/generate*");
-          system("rm $base_ccb20b/FSMS.src/AMA*");
+          unlink glob("$base_ccb20b/FSMS.src/generate*");
+          unlink glob("$base_ccb20b/FSMS.src/AMA*");
 	    }
     }
     printf "\n";
   }
-  system("cd $base_ccb20b") ;
+  chdir($base_ccb20b) or die "Cannot change to directory $base_ccb20b: $!";
   #&doReplace;
   #&createGenerate;
   #&doTar;
@@ -509,7 +532,7 @@ sub GENERIC()
   }
   printf IN "cp GENERIC* ../GENERIC\n";
   close(IN);
-  &Generic
+  &Generate;
 }
 
 
@@ -665,16 +688,20 @@ sub doPut()
 {
   my $ftp;
   chdir("/ccb/ccb20b/sharereg/$env_UC/szenarios_batch/pack$paket");
-  $ftp = Net::FTP->new("as04r03", Debug => 0) or die "Kann keine Verbindung zum Server aufbauen: $@";
-  $ftp->login("ccb20btl","toll5000") or die "Kann mich nicht einloggen ", $ftp->message;
+  $ftp = Net::FTP->new($ftp_host, Debug => 0) or die "Kann keine Verbindung zum Server aufbauen: $@";
+  $ftp->login($ftp_user, $ftp_password) or die "Kann mich nicht einloggen ", $ftp->message;
   $ftp->cwd("/ccb/ccb20b/share/TESTSRC/ccb/E2/regression_test/Uebergabe_PSM") or die "Kann nicht in angegebenes Verzeichnis wechseln ", $ftp->message;
   $ftp->put('CDRS_PSM_' . $paket . '_' . $env_UC . '.tar') or die "PUT fehlgeschlagen ", $ftp->message;
   $ftp->put('Kunden_PSM_' . $paket . '.' . $env_UC) or die "PUT fehlgeschlagen ", $ftp->message;
-  $ftp->quit; 
+  $ftp->quit;
   #my $BaseRegression = qq("/ccb/ccb20/pkgbata4/pkgbate2/regression_test/Uebergabe_PSM/");
   #system("cp CDRS* Kunden* $BaseRegression");
   &existierenVerzeichnisse;
-  system("rm -rf CDRS* Kunden* @cdrs");
+  unlink glob("CDRS*");
+  unlink glob("Kunden*");
+  foreach my $dir (@cdrs) {
+    remove_tree($dir) if -d $dir;
+  }
 }
 
 
@@ -684,7 +711,11 @@ sub doErase()
 {
   chdir("/ccb/ccb20b/sharereg/$env_UC/szenarios_batch/pack$paket");
   &existierenVerzeichnisse;
-  system("rm -rf CDRS* Kunden* @cdrs");  
+  unlink glob("CDRS*");
+  unlink glob("Kunden*");
+  foreach my $dir (@cdrs) {
+    remove_tree($dir) if -d $dir;
+  }
 }
 
 # --- das Datum wird um 28 Jahre in die Zukunft gesetzt --- #
@@ -911,7 +942,7 @@ sub current_packages($verzeichnis, $pattern, $pattern1)
     my $result=$_;
     print "\n\t".$result;
  
-    open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/${verzeichnis}/${input} nicht öffnen: $!\n";
+    open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/${verzeichnis}/${input} nicht ï¿½ffnen: $!\n";
     open (OUT, "+<$result");
     while (my $line=<FILE>){   
            $line=~s/$pattern/$pattern1/g;
@@ -941,7 +972,7 @@ foreach ( @current_packages )
   my $result=$_;
   print "\n\t".$result;
  
-  open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/AMA.src/${input} nicht öffnen: $!\n";
+  open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/AMA.src/${input} nicht ï¿½ffnen: $!\n";
   open (OUT, "+<$result");
   while (my $line=<FILE>){   
          $line=~s/$pattern/$pattern1/g;
@@ -972,9 +1003,9 @@ sub getCdrFiles()
 
 
   my $sql=qq(select e.customer_number, e.name from entity e
-		 where e.name like '\%\(pack$paket\)\%');
+		 where e.name like ?);
   my $sth = $dbh->prepare($sql);
-  $sth->execute() ;
+  $sth->execute("\%\(pack$paket\)\%") ;
   while ( my @found = $sth->fetchrow_array )
   {
     my $pcam=$found[1];
@@ -1152,7 +1183,7 @@ SWITCH2: {
 # --- Fehlerumleitung --- #
 sub Error()
 {
-  open (FILE,">fehler.txt") or die "Konnte Datei fehler.txt nicht öffnen: $!\n";
+  open (FILE,">fehler.txt") or die "Konnte Datei fehler.txt nicht ï¿½ffnen: $!\n";
   while (my $line=<FILE>){        
          printf FILE $line;
   }

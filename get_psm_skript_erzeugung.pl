@@ -1,8 +1,10 @@
 #!/usr/bin/perl
+use utf8;
+use open qw(:std :utf8);
 
 # --------------------------------------------------- #
-# mit diesem Programm werden die benötigten Dateien   #
-# generiert die für den PSM-Regressionstest gebraucht #
+# mit diesem Programm werden die benÃ¶tigten Dateien   #
+# generiert die fÃ¼r den PSM-Regressionstest gebraucht #
 # werden.                                             #
 # Autor:   Koehler, Jens TZEV                         #
 # Version: 1.0.1                                      #
@@ -14,8 +16,8 @@
 
 # --- Deklarationsanfang --- #
 # --- Pragmas --- #
-use strict  ;
-#use warnings ;
+use strict;
+use warnings;
 # --- special variables --- #
 use English ;
 # --- Modules --- #
@@ -61,7 +63,7 @@ my $baseDir = cwd;
 
 
 # --- Ausgabe des Programmnamen --- #
-print "\n". __FILE__ ." wird ausgeführt!\n" ;
+print "\n". __FILE__ ." wird ausgefÃ¼hrt!\n" ;
 print $baseDir."\n";
 
 sub database_abfrage()
