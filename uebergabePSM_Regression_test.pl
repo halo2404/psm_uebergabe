@@ -942,13 +942,13 @@ sub current_packages($verzeichnis, $pattern, $pattern1)
     my $result=$_;
     print "\n\t".$result;
  
-    open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/${verzeichnis}/${input} nicht �ffnen: $!\n";
+    open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/${verzeichnis}/${input} nicht öffnen: $!\n";
     open (OUT, "+<$result");
     while (my $line=<FILE>){   
            $line=~s/$pattern/$pattern1/g;
            printf OUT $line;
            }
-  close(FILE) or die "Konnte Datei $input nicht schliessen: $!";
+  close(FILE) or die "Konnte Datei $input nicht schließen: $!";
   close(OUT);
   }
 }
@@ -972,13 +972,13 @@ foreach ( @current_packages )
   my $result=$_;
   print "\n\t".$result;
  
-  open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/AMA.src/${input} nicht �ffnen: $!\n";
+  open (FILE,"$result") or die "Konnte Datei ${base_ccb20b}/AMA.src/${input} nicht öffnen: $!\n";
   open (OUT, "+<$result");
   while (my $line=<FILE>){   
          $line=~s/$pattern/$pattern1/g;
          printf OUT $line;
   }
-  close(FILE) or die "Konnte Datei $input nicht schliessen: $!";
+  close(FILE) or die "Konnte Datei $input nicht schließen: $!";
   close(OUT);
 }
 }
@@ -1183,11 +1183,11 @@ SWITCH2: {
 # --- Fehlerumleitung --- #
 sub Error()
 {
-  open (FILE,">fehler.txt") or die "Konnte Datei fehler.txt nicht �ffnen: $!\n";
+  open (FILE,">fehler.txt") or die "Konnte Datei fehler.txt nicht öffnen: $!\n";
   while (my $line=<FILE>){        
          printf FILE $line;
   }
-  close(FILE) or die "Konnte Datei fehler.txt nicht schliessen: $!";
+  close(FILE) or die "Konnte Datei fehler.txt nicht schließen: $!";
 }
 
 # --- Eingabe wird ueberprueft und die Funktionen ausgefuert --- #
