@@ -108,11 +108,7 @@ $modus_allowed{'PSM_SHOW'}=1;
 $modus_allowed{'PSM_REGRESSION'}=1;
 # --- function_modus --- #
 $functions_modus{"PSM_SHOW"}=[\&getPsmShow];
-#$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace,\&createGenerate,\&Generate,\&doTar,\&doPut];
-#$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace,\&createGenerate,\&Generate,\&doTar,\&doPut,\&doErase];  # <- aktuelle Version
-#$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace,\&createGenerate,\&doTar,\&doPut,\&doErase];  # <- aktuelle Version
-#$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace1,\&createGenerate,\&doTar,\&doPut];  # <- zu Testzwecken
-$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace2,\&createGenerate,\&doTar];  # <- zu Testzwecken
+$functions_modus{"PSM_REGRESSION"}=[\&getPsmRegression,\&createPutFile,\&getCdrs,\&doReplace2,\&createGenerate,\&doTar];
 # --- formats --- #
 $formats{AMA}=3;
 $formats{AMAIN}=3;
@@ -154,11 +150,6 @@ $result=GetOptions(  "input=s"  => \$input ,
 		     		 "modus=s"  => \$modus ,
 		     		 "format=s" => \$format,
                      "paket=s"  => \$paket    )   ;
-
-
-#my $env_UC=system('echo $USER  | sed s/ccb20b//g | cut -d " " -f 1 | tr "[a-z]" "[A-Z]"');
-#my $env_LC=system("echo $ENVIRONMENT | tr '[:upper:]' '[:lower:]'");
-#my $packageShow=system(')psm_package.pl -modus SHOW | grep -v "^$" | tail -n 1 | cut -d_ -f2');
 
 # --- Ausgabe, wenn keine Modi angegeben werden --- #
 if ( $modus eq "" )
@@ -360,9 +351,6 @@ sub getCdrs()
     printf "\n";
   }
   chdir($base_ccb20b) or die "Cannot change to directory $base_ccb20b: $!";
-  #&doReplace;
-  #&createGenerate;
-  #&doTar;
 }
 
 
@@ -423,7 +411,6 @@ sub Generate()
     } else {
 	  print "generate.ksh Skript existiert nicht!\n";
 	}
-  #system("rm GEN_*");	
   printf "Generierung beendet! :-)\n";
 }
 
@@ -694,8 +681,6 @@ sub doPut()
   $ftp->put('CDRS_PSM_' . $paket . '_' . $env_UC . '.tar') or die "PUT fehlgeschlagen ", $ftp->message;
   $ftp->put('Kunden_PSM_' . $paket . '.' . $env_UC) or die "PUT fehlgeschlagen ", $ftp->message;
   $ftp->quit;
-  #my $BaseRegression = qq("/ccb/ccb20/pkgbata4/pkgbate2/regression_test/Uebergabe_PSM/");
-  #system("cp CDRS* Kunden* $BaseRegression");
   &existierenVerzeichnisse;
   unlink glob("CDRS*");
   unlink glob("Kunden*");
@@ -1208,3 +1193,299 @@ foreach  my $function_todo (@{$functions_modus{$modus}})
 #    --- "/ccb/ccb20/pkgbata4/pkgbate2/regression_test/Uebergabe_PSM/" uebergeben       --- #
 # 8) --- alle neu generierten Ordner loeschen                                           --- #
 # ---------------------------------------------------------------------------------------- #
+
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+uebergabePSM_Regression_test.pl - Automatisierte Generierung und Übergabe von PSM-Regressionstests
+
+=head1 SYNOPSIS
+
+  ./uebergabePSM_Regression_test.pl -modus <MODUS> [-paket <PAKETNUMMER>]
+
+  # Verfügbare Pakete anzeigen
+  ./uebergabePSM_Regression_test.pl -modus PSM_SHOW
+
+  # Regressionslauf für Paket 123
+  ./uebergabePSM_Regression_test.pl -modus PSM_REGRESSION -paket 123
+
+=head1 DESCRIPTION
+
+Dieses Skript automatisiert die Generierung und Übergabe von PSM-Regressionstests.
+Es verarbeitet CDR-Dateien (Call Detail Records) für verschiedene Telekommunikationsformate,
+passt Datumsangaben an und überträgt die Ergebnisse via FTP.
+
+=head1 OPTIONEN
+
+=over 4
+
+=item B<-modus> I<MODUS>
+
+Erforderlich. Bestimmt den Ausführungsmodus.
+
+Mögliche Werte:
+
+=over 8
+
+=item * PSM_SHOW - Zeigt verfügbare Pakete an
+
+=item * PSM_REGRESSION - Führt vollständigen Regressionslauf durch
+
+=back
+
+=item B<-paket> I<PAKETNUMMER>
+
+Erforderlich für PSM_REGRESSION. Numerische Paketnummer (z.B. 123).
+
+=back
+
+=head1 UMGEBUNGSVARIABLEN
+
+=over 4
+
+=item B<DB>
+
+Oracle-Datenbank Verbindungsstring
+
+=item B<DB_USER>
+
+Datenbank-Benutzername
+
+=item B<DB_PASSWORD>
+
+Datenbank-Passwort
+
+=item B<FTP_HOST>
+
+FTP-Server Hostname (Standard: as04r03)
+
+=item B<FTP_USER>
+
+FTP-Benutzername (ERFORDERLICH)
+
+=item B<FTP_PASSWORD>
+
+FTP-Passwort (ERFORDERLICH)
+
+=item B<ENVIRONMENT>
+
+Arbeitsumgebung in Großbuchstaben (z.B. TL, N3, O3)
+
+=item B<ENVIRONMENT_LC>
+
+Arbeitsumgebung in Kleinbuchstaben
+
+=item B<SCRIPTS>
+
+Pfad zum Scripts-Verzeichnis mit Utils-Modulen
+
+=back
+
+=head1 UNTERSTÜTZTE CDR-FORMATE
+
+=over 4
+
+=item * AMA - AMA Records
+
+=item * AMAIN - AMAIN Format
+
+=item * GENERIC - Generic CDR
+
+=item * CISCOIP - Cisco IP CDR
+
+=item * IN2AMA13 - IN2AMA13 Format
+
+=item * FKTO - FKTO Format
+
+=item * FSMS - FSMS Format
+
+=back
+
+=head1 WORKFLOW (PSM_REGRESSION)
+
+=over 4
+
+=item 1. B<getPsmRegression()> - Zeigt Kunden für das angegebene Paket
+
+=item 2. B<createPutFile()> - Erstellt Kunden-Textdatei mit CDR-Informationen
+
+=item 3. B<getCdrs()> - Kopiert CDR-Ordner aus Auftragsverzeichnissen
+
+=item 4. B<doReplace2()> - Passt Datumsangaben an (28 Jahre in die Zukunft)
+
+=item 5. B<createGenerate()> - Erzeugt generate.ksh Skripte für alle Formate
+
+=item 6. B<doTar()> - Komprimiert alle CDR-Dateien in TAR-Archiv
+
+=back
+
+=head1 GENERIERTE DATEIEN
+
+=over 4
+
+=item * Kunden_PSM_<paket>.<umgebung> - Kundenliste mit CDR-Zuordnung
+
+=item * CDRS_PSM_<paket>_<umgebung>.tar - Komprimierte CDR-Dateien
+
+=back
+
+=head1 FUNKTIONEN
+
+=head2 validate_paket($paket_input)
+
+Validiert die Paketnummer. Stellt sicher, dass nur numerische Werte akzeptiert werden.
+
+=head2 check_options()
+
+Überprüft Kommandozeilenoptionen und Eingabeformat.
+
+=head2 getPsmRegression()
+
+Zeigt Kundeninformationen für ein bestimmtes Paket aus der Datenbank an.
+
+=head2 createPutFile()
+
+Erstellt die Kunden-Textdatei mit allen relevanten CDR-Informationen.
+
+=head2 getCdrs()
+
+Kopiert CDR-Ordner aus den Auftragsverzeichnissen in den Paket-Ordner.
+
+=head2 doReplace2()
+
+Passt Datumsangaben in CDR-Dateien an (28 Jahre vorwärts).
+
+=head2 createGenerate()
+
+Erzeugt generate.ksh Skripte für alle vorhandenen CDR-Formate.
+
+=head2 doTar()
+
+Erstellt TAR-Archiv mit allen generierten CDR-Dateien.
+
+=head2 doPut()
+
+Überträgt generierte Dateien via FTP zum Zielserver.
+
+=head2 existierenVerzeichnisse()
+
+Prüft, welche CDR-Verzeichnisse existieren und fügt sie zur Liste hinzu.
+
+=head1 SICHERHEIT
+
+Version 1.1.0+ enthält wichtige Sicherheitsverbesserungen:
+
+=over 4
+
+=item * Keine hardcodierten Zugangsdaten
+
+=item * SQL-Injection-Schutz durch Prepared Statements
+
+=item * Command-Injection-Schutz durch sichere Perl-Funktionen
+
+=item * Input-Validierung für alle Benutzereingaben
+
+=back
+
+B<WICHTIG:> Version 1.0.x enthält kritische Sicherheitslücken und sollte
+nicht mehr verwendet werden!
+
+=head1 FEHLERBEHANDLUNG
+
+Bei Fehlern terminiert das Skript mit C<die> und gibt eine aussagekräftige
+Fehlermeldung aus. Häufige Fehler:
+
+=over 4
+
+=item * "FTP_USER environment variable not set" - Umgebungsvariable setzen
+
+=item * "Paket-Nummer muss numerisch sein" - Nur Zahlen verwenden
+
+=item * "Cannot change to directory" - Verzeichnisberechtigungen prüfen
+
+=back
+
+=head1 BEISPIELE
+
+  # Verfügbare Pakete anzeigen
+  export FTP_USER="myuser"
+  export FTP_PASSWORD="mypass"
+  ./uebergabePSM_Regression_test.pl -modus PSM_SHOW
+
+  # Vollständigen Regressionslauf für Paket 456
+  export DB="dbi:Oracle:host=dbhost;sid=ORCL"
+  export DB_USER="dbuser"
+  export DB_PASSWORD="dbpass"
+  export FTP_USER="ftpuser"
+  export FTP_PASSWORD="ftppass"
+  export ENVIRONMENT="TL"
+  export ENVIRONMENT_LC="tl"
+  export SCRIPTS="/ccb/ccb20b/scripts"
+  ./uebergabePSM_Regression_test.pl -modus PSM_REGRESSION -paket 456
+
+=head1 VORAUSSETZUNGEN
+
+=over 4
+
+=item * Perl 5.10 oder höher
+
+=item * File::Copy::Recursive
+
+=item * Net::FTP
+
+=item * Text::Wrap
+
+=item * DBI (mit Oracle-Treiber)
+
+=item * Utils-Modul (projektspezifisch)
+
+=back
+
+=head1 DATEIEN
+
+=over 4
+
+=item F</ccb/ccb20b/sharereg/$ENVIRONMENT/szenarios_batch/pack$paket/>
+
+Arbeitsverzeichnis für Paket-Verarbeitung
+
+=item F<Kunden_PSM_$paket.$ENVIRONMENT>
+
+Generierte Kundenliste
+
+=item F<CDRS_PSM_$paket_$ENVIRONMENT.tar>
+
+Generiertes TAR-Archiv
+
+=back
+
+=head1 SIEHE AUCH
+
+=over 4
+
+=item * L<get_psm_skript_erzeugung.pl> - Hilfsskript für Datenbankabfragen
+
+=item * README.md - Ausführliche Dokumentation
+
+=item * CHANGELOG.md - Versionshistorie
+
+=back
+
+=head1 AUTOR
+
+Original-Autor: Koehler, Jens OSEV (Version 1.0.0 - 1.0.1)
+
+Sicherheitsverbesserungen: Claude Code (Version 1.1.0)
+
+=head1 VERSION
+
+Version 1.1.0 (2025-01-21)
+
+=head1 COPYRIGHT UND LIZENZ
+
+Bitte fügen Sie eine geeignete Lizenz hinzu.
+
+=cut
